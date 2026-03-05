@@ -1,0 +1,133 @@
+# Define a versão da especificação do Docker Compose que será usada.
+# A versão 3.9 é compatível com versões modernas do Docker.
+version: "3.9"
+
+# Aqui começamos a definir os serviços (containers) da aplicação.
+services:
+
+  # =========================
+  # Serviço do banco MySQL
+  # =========================
+  mysql:
+
+    # Define a imagem base que será usada para criar o container.
+    # mysql:8 é a imagem oficial do MySQL versão 8 no Docker Hub.
+    image: mysql:8
+
+    # Define um nome fixo para o container.
+    # Caso não fosse definido, o Docker criaria um nome automático.
+    container_name: mysql_db
+
+    # Faz o container reiniciar automaticamente se ele parar ou se o Docker reiniciar.
+    restart: always
+
+    # Variáveis de ambiente usadas para configurar o MySQL ao iniciar.
+    environment:
+
+      # Define a senha do usuário root do MySQL.
+      MYSQL_ROOT_PASSWORD: root
+
+      # Cria automaticamente um banco chamado "meubanco".
+      MYSQL_DATABASE: meubanco
+
+    # Mapeamento de portas entre máquina host e container.
+    # host:container
+    # Aqui estamos expondo a porta 3306 do MySQL para o computador local.
+    ports:
+      - "3306:3306"
+
+    # Volumes servem para persistir dados e compartilhar arquivos.
+    volumes:
+
+      # Monta um arquivo SQL local dentro do container.
+      # O MySQL executa automaticamente scripts dentro de
+      # /docker-entrypoint-initdb.d/ na primeira inicialização.
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+      # Volume persistente para armazenar os dados do banco.
+      # Isso evita perder dados quando o container é removido.
+      - mysql_data:/var/lib/mysql
+
+
+  # =========================
+  # Serviço do backend (Node)
+  # =========================
+  backend:
+
+    # Em vez de baixar uma imagem pronta,
+    # o Docker irá construir uma imagem usando o Dockerfile
+    # que está dentro da pasta ./backend
+    build: ./backend
+
+    # Nome fixo para o container do backend.
+    container_name: backend_api
+
+    # Reinicia automaticamente se o container parar.
+    restart: always
+
+    # Define dependência entre containers.
+    # Isso faz o Docker iniciar o MySQL antes do backend.
+    depends_on:
+      - mysql
+
+    # Variáveis de ambiente usadas pelo backend.
+    # O Node irá usar essas variáveis para conectar no banco.
+    environment:
+
+      # Host do banco. Aqui usamos "mysql"
+      # porque esse é o nome do serviço no Docker Compose.
+      DB_HOST: mysql
+
+      # Usuário do banco
+      DB_USER: root
+
+      # Senha do banco
+      DB_PASSWORD: root
+
+      # Nome do banco
+      DB_NAME: meubanco
+
+      # Porta onde o backend irá rodar
+      PORT: 5000
+
+    # Mapeamento da porta do backend.
+    # A porta 5000 do container será acessível na máquina local.
+    ports:
+      - "5000:5000"
+
+
+  # =========================
+  # Serviço do frontend (React)
+  # =========================
+  frontend:
+
+    # O Docker irá construir a imagem usando o Dockerfile
+    # dentro da pasta ./DockerComposer (front)
+    build: ./DockerComposer
+
+    # Nome fixo para o container do frontend.
+    container_name: frontend_app
+
+    # Reinicia automaticamente caso pare.
+    restart: always
+
+    # Define que o frontend depende do backend.
+    # Assim o backend inicia antes.
+    depends_on:
+      - backend
+
+    # Mapeamento da porta do frontend.
+    # A aplicação React ficará acessível em:
+    # http://localhost:3000
+    ports:
+      - "3000:3000"
+
+
+# =========================
+# Definição dos volumes
+# =========================
+volumes:
+
+  # Cria um volume chamado mysql_data
+  # usado para persistir os dados do banco MySQL.
+  mysql_data:
